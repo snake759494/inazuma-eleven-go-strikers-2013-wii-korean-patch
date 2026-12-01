@@ -15,6 +15,24 @@ LETTER = re.compile(r'_(\d{3})([a-z]+)$')
 SS = 3
 
 
+def piece(stem):
+    m = re.search(r'_bg_(\d)$', stem)
+    if m:
+        return 'bg', int(m.group(1))
+    if re.search(r'bg', stem):
+        return None
+    m = LETTER.search(stem)
+    if m and not WHOLE.search(m.group(2)):
+        i = int(m.group(1)); return i // 10, i
+    m = re.search(r'_(\d{2})_([a-z]+)$', stem)
+    if m and not WHOLE.search(m.group(2)):
+        i = int(m.group(1)); return i // 10, i
+    m = re.search(r'_(\d{2})$', stem)
+    if m:
+        return 'n', int(m.group(1))
+    return None
+
+
 def style(img):
     px = [p for p in img.getdata() if p[3] > 200]
     if not px:
@@ -87,24 +105,23 @@ def process(d, ko):
     layers = {}
     for fn, o in files:
         stem = fn[:-4]
-        m = LETTER.search(stem)
-        if m and not WHOLE.search(m.group(2)):
-            idx = int(m.group(1))
-            layers.setdefault(idx // 10, []).append((idx, fn, o))
+        pc = piece(stem)
+        if pc:
+            layers.setdefault(pc[0], []).append((pc[1], fn, o))
     syl = [c for c in ko if c != ' ']
     previews = []
     for fn, o in files:
         stem = fn[:-4]
-        if 'num' in stem:
+        if 'num' in stem or re.search(r'_\d{2}_bg\d|_bg_\d\d', stem):
             continue
         for t in tpl.tpl_images(bytes(d), o):
             if t['fmt'] not in tex0.BLK:
                 continue
             img = tex0.decode(bytes(d), t).convert('RGBA')
             fill, outl, sil = style(img)
-            m = LETTER.search(stem)
-            if m and not WHOLE.search(m.group(2)):
-                grp = sorted(layers[int(m.group(1)) // 10])
+            pc = piece(stem)
+            if pc:
+                grp = sorted(layers[pc[0]])
                 sizes = {}
                 for g in grp:
                     tt = tpl.tpl_images(bytes(d), g[2])[0]
