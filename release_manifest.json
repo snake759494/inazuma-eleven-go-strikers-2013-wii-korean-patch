@@ -1,10 +1,10 @@
 {
- "version": "v1.0.4",
- "date": "2026-11-25",
+ "version": "v1.0.5",
+ "date": "2026-12-04",
  "game": "Inazuma Eleven Go - Strikers 2013 (Japan) / S5SJHF / Wii (ISO)",
- "asset": "IE_GO_Strikers_2013_Wii_KO_v1.0.4.xdelta",
- "asset_size": 948910023,
- "asset_sha256": "1bda08645a2b29351cdd1b1b2f72f57f67c4ada891db22bd5005b26f36da909d",
+ "asset": "IE_GO_Strikers_2013_Wii_KO_v1.0.5.xdelta",
+ "asset_size": 948904165,
+ "asset_sha256": "824e5916eabd278fed537bd6e8923b7b350fbd2e9ab696e769e00f2a2717a470",
  "xdelta_options": "xdelta3 -e -0 -S none -A -B 2147483648 (no compression, no secondary compression, no application header)",
  "source_iso_size": 4699979776,
  "source_iso_md5": "536a55a6703e4789e3652a180f8c91fa",
@@ -12,7 +12,7 @@
  "source_iso_sha256": "affd7475436bb31e5f49f2fe3e7a2cd3449467a2d48f50420c19c229781dfbee",
  "source_rvz_md5": "293cb5855d69b0355eb3ea95bfd972e2",
  "output_iso_size": 4699979776,
- "output_iso_md5": "2ef1791515ead435af49645d5c5337d4",
- "output_iso_sha1": "2c9800ac970b09a03c916f22f43902eb30fa2c38",
- "output_iso_sha256": "8da5238a3fc2b3cec946a98a5698afda2f31014aa09958816a5128f06122985f"
+ "output_iso_md5": "7e7074c5a5ee87d0aacaeb02d7b7c381",
+ "output_iso_sha1": "b686172dce8bf4f43a6c6e2f642b8b6dc80106dd",
+ "output_iso_sha256": "08fbb62a331befc3d1e3018623f2c9bc22e5777cbb42ddadd212c7ae3c9b1055"
 }

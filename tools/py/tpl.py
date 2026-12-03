@@ -25,7 +25,7 @@ def tpl_images(d, base=0):
     for k in range(n):
         ih, ph = struct.unpack_from('>II', d, base + tab + 8 * k)
         h, w, fmt, doff = struct.unpack_from('>HHII', d, base + ih)
-        res.append({'w': w, 'h': h, 'fmt': fmt, 'data': base + doff, 'pal': ph})
+        res.append({'w': w, 'h': h, 'fmt': fmt, 'data': base + doff, 'pal': base + ph if ph else 0, 'base': base})
     return res
 
 

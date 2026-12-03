@@ -44,39 +44,42 @@ def find_windows():
     return res
 
 
+def frames(sec=2.0):
+    """기록 중인 영상 덤프(AVI, MPEG-4) 끝부분을 풀어 PIL 이미지 목록으로 돌려준다. 파일은 지우지 않는다."""
+    import glob, av, struct
+    d = os.path.join(os.path.dirname(DOL), 'User', 'Dump', 'Frames', '*.avi')
+    p = max(glob.glob(d), key=os.path.getmtime)
+    n = os.path.getsize(p)
+    with open(p, 'rb') as f:
+        head = f.read(4096)
+        f.seek(max(0, n - int((sec + 1) * 1500000)))
+        b = f.read()
+    cc = av.CodecContext.create('mpeg4', 'r')
+    k = head.find(b'strf')
+    size = struct.unpack('<I', head[k + 4:k + 8])[0]
+    if size > 40:
+        cc.extradata = head[k + 8 + 40:k + 8 + size]
+    out = []; i = b.find(b'00dc'); started = False
+    while 0 <= i and i + 8 <= len(b):
+        m = struct.unpack('<I', b[i + 4:i + 8])[0]
+        if i + 8 + m > len(b):
+            break
+        d = b[i + 8:i + 8 + m]
+        v = d.find(bytes([0, 0, 1, 0xb6]))
+        if v >= 0 and d[v + 4] >> 6 == 0:
+            started = True
+        if started and m:
+            try:
+                out += [x.to_image() for x in cc.decode(av.Packet(d))]
+            except Exception:
+                pass
+        i = b.find(b'00dc', i + 8 + m)
+    return out[-int(sec * 60):]
+
+
 def shot(path):
-    from PIL import Image
-    import glob, shutil
-    fd = os.path.join(os.path.dirname(DOL), 'User', 'Dump', 'Frames')
-    fr = sorted(glob.glob(os.path.join(fd, '*.png')), key=os.path.getmtime)
-    if fr:
-        time.sleep(0.3)
-        Image.open(fr[-2] if len(fr) > 1 else fr[-1]).convert('RGB').save(path)
-        for f in fr[:-1]:
-            try: os.remove(f)
-            except OSError: pass
-        print('captured dump'); return
-    wins = find_windows()
-    # render window: largest client area whose title isn't the main 'Dolphin' list window or a title containing game id
-    wins.sort(key=lambda w: -(w[2] * w[3]))
-    cand = [w for w in wins if '|' in w[1] or 'GO' in w[1] or 'Strikers' in w[1] or 'イナズマ' in w[1]] or wins
-    h, title, w, hgt = cand[0]
-    hdc = user32.GetDC(h)
-    mdc = gdi32.CreateCompatibleDC(hdc)
-    bmp = gdi32.CreateCompatibleBitmap(hdc, w, hgt)
-    gdi32.SelectObject(mdc, bmp)
-    user32.PrintWindow(h, mdc, 3)
-    class BMI(ctypes.Structure):
-        _fields_ = [('biSize', wintypes.DWORD), ('biWidth', wintypes.LONG), ('biHeight', wintypes.LONG), ('biPlanes', wintypes.WORD),
-                    ('biBitCount', wintypes.WORD), ('biCompression', wintypes.DWORD), ('biSizeImage', wintypes.DWORD),
-                    ('a', wintypes.LONG), ('b', wintypes.LONG), ('c', wintypes.DWORD), ('d', wintypes.DWORD)]
-    bmi = BMI(); bmi.biSize = ctypes.sizeof(BMI); bmi.biWidth = w; bmi.biHeight = -hgt; bmi.biPlanes = 1; bmi.biBitCount = 32
-    buf = ctypes.create_string_buffer(w * hgt * 4)
-    gdi32.GetDIBits(mdc, bmp, 0, hgt, buf, ctypes.byref(bmi), 0)
-    img = Image.frombuffer('RGBA', (w, hgt), buf, 'raw', 'BGRA', 0, 1).convert('RGB')
-    img.save(path)
-    gdi32.DeleteObject(bmp); gdi32.DeleteDC(mdc); user32.ReleaseDC(h, hdc)
-    print('captured', title, w, hgt)
+    fr = frames(0.5)
+    fr[-1].save(path); print('captured', fr[-1].size)
 
 
 def start(iso):
@@ -93,7 +96,9 @@ def stop():
         cmd(['quit'])
     except Exception:
         pass
-    subprocess.run(['taskkill', '/IM', 'Dolphin.exe', '/F'], capture_output=True)
+    subprocess.run(['powershell', '-NoProfile', '-Command',
+                    "Get-Process Dolphin -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq '%s' } | Stop-Process -Force" % DOL],
+                   capture_output=True)
 
 
 if __name__ == '__main__':

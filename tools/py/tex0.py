@@ -2,7 +2,7 @@
 import struct
 from PIL import Image
 
-BLK = {0: (8, 8, 4), 1: (8, 4, 8), 2: (8, 4, 8), 3: (4, 4, 16), 4: (4, 4, 16), 5: (4, 4, 16), 6: (4, 4, 32), 14: (8, 8, 4)}
+BLK = {0: (8, 8, 4), 1: (8, 4, 8), 2: (8, 4, 8), 3: (4, 4, 16), 4: (4, 4, 16), 5: (4, 4, 16), 6: (4, 4, 32), 14: (8, 8, 4), 9: (8, 4, 8)}
 
 
 def find_tex0(d):
@@ -34,7 +34,49 @@ def rgb5a3(v):
     return (r * 17, g * 17, b * 17, a * 255 // 7)
 
 
+def _pal(d, t):
+    import struct
+    n, _, f, o = struct.unpack_from('>HHII', d, t['pal'])
+    return n, f, t['base'] + o
+
+
+def _ci8(d, t):
+    import struct
+    from PIL import Image
+    n, f, o = _pal(d, t)
+    assert f == 2, f
+    P = [rgb5a3(struct.unpack_from('>H', d, o + 2 * i)[0]) for i in range(n)]
+    im = Image.new('RGBA', (t['w'], t['h'])); px = im.load(); p = t['data']
+    for by in range(0, t['h'], 4):
+        for bx in range(0, t['w'], 8):
+            for k in range(32):
+                x, y = bx + k % 8, by + k // 8
+                if x < t['w'] and y < t['h']: px[x, y] = tuple(P[min(d[p + k], n - 1)])
+            p += 32
+    return im
+
+
+def encode_ci8(d, t, img):
+    """팔레트(RGB5A3)까지 새로 쓴다"""
+    import struct
+    d = bytearray(d); n, f, o = _pal(d, t)
+    q = img.quantize(colors=n - 1, method=2, dither=0)
+    pal = q.getpalette('RGBA')
+    for i in range(n):
+        r, g, b, a = (pal[4 * i:4 * i + 4] + [0] * 4)[:4] if 4 * i < len(pal) else (0, 0, 0, 0)
+        v = 0x8000 | r >> 3 << 10 | g >> 3 << 5 | b >> 3 if a > 238 else (a >> 5) << 12 | r >> 4 << 8 | g >> 4 << 4 | b >> 4
+        struct.pack_into('>H', d, o + 2 * i, v)
+    px = q.load(); p = t['data']
+    for by in range(0, t['h'], 4):
+        for bx in range(0, t['w'], 8):
+            for k in range(32):
+                d[p + k] = px[min(bx + k % 8, t['w'] - 1), min(by + k // 8, t['h'] - 1)]
+            p += 32
+    return bytes(d)
+
+
 def decode(d, t):
+    if t['fmt'] == 9: return _ci8(d, t)
     w, h, fmt = t['w'], t['h'], t['fmt']
     bw, bh, bpp = BLK[fmt]
     img = Image.new('RGBA', (w, h))
